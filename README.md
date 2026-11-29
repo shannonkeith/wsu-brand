@@ -40,7 +40,6 @@ Content "meets the standard" at 80 or above with no critical violations. Any cri
 | `analyze_text` | Automatic brand checks on copy, with suggested scores |
 | `analyze_image` | Color, size and format measurements of an image against the palette |
 | `grade_content` | Converts criterion scores into a score, grade, top fixes and report |
-
 | `get_brand_overview` | Key message, brand pillars, "our why", values and voice principles |
 | `get_colors` | Palette with HEX, RGB, CMYK and Pantone, plus color rules. Filter by `primary`, `neutral`, `tint` or `vip` |
 | `check_color_contrast` | Checks a text or logo color against a background for the 4.5:1 minimum and brand rules (for example, no gold type on green) |
