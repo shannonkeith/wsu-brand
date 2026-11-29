@@ -1,7 +1,7 @@
 {
   "name": "wsu-brand",
-  "version": "0.2.0",
-  "description": "MCP server for Wayne State University brand and identity standards",
+  "version": "0.3.0",
+  "description": "MCP server that evaluates and grades content against Wayne State University brand standards",
   "type": "module",
   "bin": {
     "wsu-brand": "build/index.js"
@@ -22,6 +22,7 @@
   "license": "MIT",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "sharp": "^0.35.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {

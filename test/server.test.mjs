@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import sharp from "sharp";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
@@ -37,12 +38,16 @@ after(async () => client?.close());
 test("lists the brand tools", async () => {
   const { tools } = await client.listTools();
   assert.deepEqual(tools.map((t) => t.name).sort(), [
+    "analyze_image",
+    "analyze_text",
     "check_color_contrast",
     "get_brand_overview",
     "get_campaign",
     "get_colors",
     "get_guidelines",
+    "get_rubric",
     "get_typography",
+    "grade_content",
     "match_brand_color",
     "plan_unit_lockup",
     "search_guidelines",
@@ -138,4 +143,104 @@ test("resources and prompt work", async () => {
   const prompt = await client.getPrompt({ name: "write_on_brand", arguments: { brief: "A tweet", campaign: "fixture" } });
   assert.match(prompt.messages[0].content.text, /engine of opportunity/);
   assert.match(prompt.messages[0].content.text, /Act now/);
+});
+
+// ---------- Grading ----------
+
+test("every rubric's weights add up to 100", async () => {
+  for (const type of ["text", "photo", "design", "web", "social-icon"]) {
+    const { data } = await call("get_rubric", { contentType: type });
+    assert.equal(data.criteria.reduce((s, c) => s + c.weight, 0), 100, type);
+  }
+});
+
+test("analyze_text rewards on-brand copy and flags off-brand copy", async () => {
+  const good = await call("analyze_text", {
+    text: "At Wayne State, students and faculty turn research into opportunity for Detroit and beyond. Our community drives innovation that strengthens neighborhoods across Michigan. Join us and see where your ambition can go.",
+  });
+  assert.equal(good.data.callToAction.found, true);
+  assert.ok(good.data.pillars.every((p) => p.matches.length > 0));
+  assert.equal(good.data.findings.filter((f) => f.severity !== "info").length, 0);
+  assert.equal(good.data.suggestedScores.naming.score, 4);
+
+  const bad = await call("analyze_text", {
+    text: "WSU Dept. of Chemistry event. Flyer uses Comic Sans with gold text on green and #FF0000 accents.",
+  });
+  const criteria = bad.data.findings.map((f) => f.criterion);
+  for (const c of ["naming", "typography", "contrast", "color", "cta"]) assert.ok(criteria.includes(c), c);
+  assert.ok(bad.data.findings.some((f) => f.severity === "critical"));
+});
+
+test("analyze_text checks campaign alignment", async () => {
+  const { data } = await call("analyze_text", { text: "One step, then two. Act now at wayne.edu.", campaign: "fixture" });
+  assert.equal(data.campaign.ctaUsed, true);
+  assert.deepEqual(data.campaign.themesUsed, []);
+  const missing = await call("analyze_text", { text: "Hello", campaign: "nope" });
+  assert.equal(missing.isError, true);
+});
+
+test("analyze_image measures brand colors", async () => {
+  // Left half Wayne State green, right half gold.
+  const onBrand = await sharp({ create: { width: 200, height: 100, channels: 3, background: "#0C5449" } })
+    .composite([{ input: { create: { width: 100, height: 100, channels: 3, background: "#FFCC33" } }, left: 100, top: 0 }])
+    .png()
+    .toBuffer();
+  const good = await call("analyze_image", { base64: onBrand.toString("base64") });
+  assert.equal(good.data.greenPresent, true);
+  assert.equal(good.data.goldPresent, true);
+  assert.ok(good.data.brandColorShare > 95);
+  assert.equal(good.data.suggestedScores.color.score, 4);
+
+  const path = join(dir, "off.png");
+  await sharp({ create: { width: 300, height: 200, channels: 3, background: "#8E24AA" } }).png().toFile(path);
+  const bad = await call("analyze_image", { path, contentType: "social-icon" });
+  assert.equal(bad.data.greenPresent, false);
+  assert.ok(bad.data.findings.some((f) => f.criterion === "color"));
+  assert.ok(bad.data.findings.some((f) => /square/.test(f.message)));
+
+  const photo = await call("analyze_image", { path, contentType: "photo" });
+  assert.ok(photo.data.findings.some((f) => f.criterion === "technical"));
+
+  const broken = await call("analyze_image", { path: join(dir, "missing.png") });
+  assert.equal(broken.isError, true);
+});
+
+const photoScores = (overrides = {}) =>
+  ["active", "connected", "authentic", "technical"].map((criterion) => ({ criterion, score: 4, ...overrides[criterion] }));
+
+test("grade_content scores, redistributes n/a and caps critical violations", async () => {
+  const perfect = await call("grade_content", { contentType: "photo", scores: photoScores() });
+  assert.equal(perfect.data.score, 100);
+  assert.equal(perfect.data.grade, "A");
+  assert.equal(perfect.data.meetsStandard, true);
+
+  const mixed = await call("grade_content", {
+    contentType: "photo",
+    title: "Commencement hero",
+    scores: photoScores({ connected: { score: 2, notes: "Single subject" }, technical: { score: null } }),
+  });
+  // connected = 25/85 of weight at half credit -> 100 - 14.7
+  assert.equal(mixed.data.score, 85.3);
+  assert.equal(mixed.data.grade, "B");
+  assert.match(mixed.data.topFixes[0], /Connected/);
+  assert.match(mixed.data.report, /Commencement hero/);
+
+  const capped = await call("grade_content", {
+    contentType: "photo",
+    scores: photoScores(),
+    criticalViolations: ["Logo altered"],
+  });
+  assert.equal(capped.data.score, 59);
+  assert.equal(capped.data.grade, "F");
+  assert.equal(capped.data.meetsStandard, false);
+
+  const incomplete = await call("grade_content", { contentType: "photo", scores: [{ criterion: "active", score: 3 }] });
+  assert.equal(incomplete.isError, true);
+  assert.match(incomplete.content[0].text, /Missing scores/);
+});
+
+test("evaluate_content prompt walks through the steps", async () => {
+  const prompt = await client.getPrompt({ name: "evaluate_content", arguments: { contentType: "text", content: "Hi" } });
+  const text = prompt.messages[0].content.text;
+  for (const tool of ["get_rubric", "analyze_text", "grade_content"]) assert.match(text, new RegExp(tool));
 });

@@ -1,13 +1,46 @@
 # wsu-brand
 
-A [Model Context Protocol](https://modelcontextprotocol.io) server that gives AI assistants Wayne State University's brand and identity standards: the brand house and voice, colors, typography, logo rules, digital and social guidelines, and campaign messaging. It is written in TypeScript on the official MCP SDK and runs over stdio.
+A [Model Context Protocol](https://modelcontextprotocol.io) server that evaluates images, text and other content against Wayne State University's brand standards and grades how closely each piece meets them. It also gives AI assistants the standards themselves: the brand house and voice, colors, typography, logo rules, digital and social guidelines, and campaign messaging. It is written in TypeScript on the official MCP SDK and runs over stdio.
 
 The rules come from the Wayne State **Identity Style Guide** (published February 2026, University Communications and Marketing). For official logo files, use the Digital Asset Management Library at [waynestate.photoshelter.com](https://waynestate.photoshelter.com).
+
+## Grading content
+
+Grading combines automatic measurements from the server with the judgment of the AI assistant that calls it (which can read the copy and look at the image):
+
+1. **`get_rubric`** returns the weighted criteria for a content type: `text`, `photo`, `design` (graphics, print, slides, merchandise), `web` or `social-icon`.
+2. **`analyze_text`** or **`analyze_image`** runs automatic checks and suggests scores for the measurable criteria.
+3. The assistant scores every criterion from 0 to 4 (or n/a) and lists any critical violations.
+4. **`grade_content`** turns those scores into a 0-100 score, a letter grade, a pass/fail against the standard, the top fixes and a Markdown report.
+
+The `evaluate_content` prompt walks an assistant through these steps. In Claude, you can also just ask: *"Grade this flyer against WSU standards"* and attach it.
+
+| Score | Grade | Meaning |
+| --- | --- | --- |
+| 90-100 | A | Meets WSU standards |
+| 80-89 | B | Meets standards with minor fixes |
+| 70-79 | C | Needs revision |
+| 60-69 | D | Significant revision needed |
+| 0-59 | F | Does not meet WSU standards |
+
+Content "meets the standard" at 80 or above with no critical violations. Any critical violation (such as an altered logo, the seal used without permission, or an acronym in a logo lockup) caps the score at 59. If a criterion doesn't apply, its weight is spread across the others.
+
+**What the automatic checks catch**
+
+- *Text:* "WSU" used without "Wayne State", wrong university names, abbreviations like "Dept.", missing brand pillar and value signals, no call to action, long or hard-to-read sentences, off-brand hex colors or fonts mentioned in specs, gold type on green, and campaign theme and CTA use.
+- *Images:* dominant colors and their nearest brand color, share of brand-colored pixels, whether green and gold are present, low contrast between the main colors, photo resolution, and square social icons. Logo correctness, layout, typefaces and photo content (active, connected, authentic) are judged by the assistant looking at the image.
+
+`analyze_image` accepts a local file path, an https URL or base64 data.
 
 ## Tools
 
 | Tool | What it does |
 | --- | --- |
+| `get_rubric` | Weighted grading criteria, the 0-4 scale and critical violations for a content type |
+| `analyze_text` | Automatic brand checks on copy, with suggested scores |
+| `analyze_image` | Color, size and format measurements of an image against the palette |
+| `grade_content` | Converts criterion scores into a score, grade, top fixes and report |
+
 | `get_brand_overview` | Key message, brand pillars, "our why", values and voice principles |
 | `get_colors` | Palette with HEX, RGB, CMYK and Pantone, plus color rules. Filter by `primary`, `neutral`, `tint` or `vip` |
 | `check_color_contrast` | Checks a text or logo color against a background for the 4.5:1 minimum and brand rules (for example, no gold type on green) |
@@ -20,7 +53,7 @@ The rules come from the Wayne State **Identity Style Guide** (published February
 
 **Resources:** `wsu-brand://overview`, `wsu-brand://colors`, and `wsu-brand://guidelines/{topic}` (Markdown).
 
-**Prompt:** `write_on_brand` drafts copy in the Wayne State voice from a brief, optionally aligned to a campaign.
+**Prompts:** `evaluate_content` runs a full evaluation and grade; `write_on_brand` drafts copy in the Wayne State voice from a brief, optionally aligned to a campaign.
 
 ## Quick start
 
@@ -69,7 +102,7 @@ To keep the file somewhere else, set `WSU_BRAND_CAMPAIGNS=/path/to/campaigns.jso
 
 ## Updating the brand data
 
-All style guide content lives in `src/data/brand.ts`, with page references to the guide. When the guide changes, edit that file, run `npm test`, and rebuild.
+All style guide content lives in `src/data/brand.ts`, with page references to the guide. Grading weights and criteria live in `src/grading/rubrics.ts`, so you can tune how strictly each standard counts. After any change, run `npm test` and rebuild.
 
 Known issue in the February 2026 guide: on page 16 the hex values for Medium Gold and Light Gold are printed swapped relative to their RGB and CMYK values. This server follows the printed swatches (Medium Gold `#FFD55D`, Light Gold `#FEE4A2`).
 
@@ -81,6 +114,10 @@ src/data/brand.ts        style guide content
 src/data/campaigns.ts    campaign file loader
 src/color.ts             contrast and color matching
 src/lockup.ts            unit lockup planner
+src/grading/rubrics.ts   grading criteria, weights and grade bands
+src/grading/text.ts      automatic text checks
+src/grading/image.ts     automatic image checks (uses sharp)
+src/grading/grade.ts     score calculation and report
 brand-data/              campaign example (real campaigns.json is gitignored)
 test/server.test.mjs     end-to-end tests using the MCP client SDK
 ```

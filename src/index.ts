@@ -14,10 +14,14 @@ import {
 import { loadCampaigns } from "./data/campaigns.js";
 import { contrastRatio, nearestBrandColor, resolveColor, toHex } from "./color.js";
 import { planLockup } from "./lockup.js";
+import { RUBRICS, SCALE, GRADE_BANDS, CRITICAL_CAP, type ContentType } from "./grading/rubrics.js";
+import { analyzeText } from "./grading/text.js";
+import { analyzeImage, loadImage } from "./grading/image.js";
+import { gradeContent } from "./grading/grade.js";
 
 export const server = new McpServer({
   name: "wsu-brand",
-  version: "0.2.0",
+  version: "0.3.0",
 });
 
 const json = (value: unknown) => ({
@@ -220,6 +224,104 @@ server.registerTool(
   }
 );
 
+
+// ---------- Evaluation and grading ----------
+
+const CONTENT_TYPES = ["text", "photo", "design", "web", "social-icon"] as const;
+
+server.registerTool(
+  "get_rubric",
+  {
+    title: "Get grading rubric",
+    description:
+      "Scoring rubric for grading content against WSU standards. Content types: text, photo, design (graphics, print, merchandise, slides), web, social-icon. Returns weighted criteria, what to look for, the 0-4 scale, grade bands and critical violations. Step 1 of an evaluation.",
+    inputSchema: { contentType: z.enum(CONTENT_TYPES) },
+  },
+  async ({ contentType }) =>
+    json({ ...RUBRICS[contentType], scale: SCALE, gradeBands: GRADE_BANDS, criticalCap: CRITICAL_CAP })
+);
+
+server.registerTool(
+  "analyze_text",
+  {
+    title: "Analyze text against WSU standards",
+    description:
+      "Automatic checks on copy: university naming and acronyms, brand pillar and value signals, key message, readability, call to action, off-brand colors or fonts mentioned, and optional campaign alignment. Returns findings and suggested scores for the mechanical criteria. Use with get_rubric, then judge voice yourself and call grade_content.",
+    inputSchema: {
+      text: z.string().min(1).describe("The copy to evaluate"),
+      campaign: z.string().optional().describe("Campaign id to check alignment against, e.g. 'momentum'"),
+    },
+  },
+  async ({ text, campaign }) => {
+    let c;
+    if (campaign) {
+      c = loadCampaigns().campaigns.find((x) => x.id === campaign.toLowerCase());
+      if (!c) return errorText(`Campaign "${campaign}" not found in the local campaign file.`);
+    }
+    return json(analyzeText(text, c));
+  }
+);
+
+server.registerTool(
+  "analyze_image",
+  {
+    title: "Analyze an image against WSU standards",
+    description:
+      "Measures an image file: size, dominant colors and how close each is to the WSU palette, share of brand-colored pixels, green/gold presence, and type-specific checks (resolution for photos, squareness for social icons). It cannot judge logos, composition or photo content; look at the image yourself for those. Provide a local file path, an https URL or base64 data.",
+    inputSchema: {
+      path: z.string().optional().describe("Path to an image file on the machine running this server"),
+      url: z.string().url().optional().describe("https URL of the image"),
+      base64: z.string().optional().describe("Base64 image data (optionally a data: URL)"),
+      contentType: z.enum(CONTENT_TYPES).optional().describe("What the image is; defaults to design"),
+    },
+  },
+  async ({ path, url, base64, contentType }) => {
+    try {
+      let source: Buffer | string;
+      if (url) {
+        const res = await fetch(url);
+        if (!res.ok) return errorText(`Could not download ${url}: HTTP ${res.status}`);
+        source = Buffer.from(await res.arrayBuffer());
+      } else {
+        source = await loadImage({ path, base64 });
+      }
+      return json(await analyzeImage(source, (contentType ?? "design") as ContentType));
+    } catch (err) {
+      return errorText(`Could not analyze the image: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+);
+
+server.registerTool(
+  "grade_content",
+  {
+    title: "Grade content",
+    description:
+      "Turn rubric scores into a final grade. Give every criterion from get_rubric a score of 0-4 (or null if it does not apply) with a short note, plus any critical violations. Returns a 0-100 score, letter grade, whether it meets WSU standards, a breakdown, top fixes and a Markdown report. Any critical violation caps the score at 59.",
+    inputSchema: {
+      contentType: z.enum(CONTENT_TYPES),
+      title: z.string().optional().describe("Name of the piece being graded"),
+      scores: z
+        .array(
+          z.object({
+            criterion: z.string().describe("Criterion id from get_rubric"),
+            score: z.number().min(0).max(4).nullable().describe("0-4, or null if not applicable"),
+            notes: z.string().optional().describe("Why this score; what to fix"),
+          })
+        )
+        .min(1),
+      criticalViolations: z.array(z.string()).optional().describe("Critical violations observed, from the rubric's list"),
+    },
+  },
+  async (input) => {
+    try {
+      return json(gradeContent(input));
+    } catch (err) {
+      return errorText(err instanceof Error ? err.message : String(err));
+    }
+  }
+);
+
 // ---------- Resources ----------
 
 server.registerResource(
@@ -280,6 +382,36 @@ server.registerPrompt(
     else if (campaign) lines.push("", `(Campaign "${campaign}" was not found in the local campaign file, so write without it.)`);
     lines.push("", `Brief: ${brief}`);
     return { messages: [{ role: "user", content: { type: "text", text: lines.join("\n") } }] };
+  }
+);
+
+server.registerPrompt(
+  "evaluate_content",
+  {
+    title: "Evaluate content against WSU standards",
+    description: "Step-by-step evaluation and grading of a piece of content (text, photo, design, web page or social icon).",
+    argsSchema: {
+      contentType: z.enum(CONTENT_TYPES).describe("text, photo, design, web or social-icon"),
+      content: z.string().optional().describe("The text to grade, or a file path/URL for an image"),
+      campaign: z.string().optional().describe("Campaign id to align with, if any"),
+    },
+  },
+  ({ contentType, content, campaign }) => {
+    const isText = contentType === "text";
+    const steps = [
+      "Evaluate this content against Wayne State University's brand standards and grade it.",
+      "",
+      `1. Call get_rubric with contentType "${contentType}" and read every criterion and critical violation.`,
+      isText
+        ? `2. Call analyze_text with the text${campaign ? ` and campaign "${campaign}"` : ""}. Treat its suggested scores as a starting point.`
+        : "2. If you have a file path or URL, call analyze_image with it and this content type. Then look at the image yourself: the tool measures colors and size but cannot see logos, layout, type or photo content.",
+      "3. Use get_guidelines, get_colors, get_typography or check_color_contrast for any rule you need to confirm.",
+      "4. Score each criterion 0-4 with a one-line reason. Use null only when a criterion truly does not apply. List any critical violations.",
+      "5. Call grade_content with the scores, then share its report and the top fixes. Be specific and cite the guide pages.",
+    ];
+    if (campaign) steps.push("", `Campaign: ${campaign}`);
+    if (content) steps.push("", isText ? "Content:" : "Image:", content);
+    return { messages: [{ role: "user", content: { type: "text", text: steps.join("\n") } }] };
   }
 );
 
