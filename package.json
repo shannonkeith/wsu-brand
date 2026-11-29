@@ -1,7 +1,7 @@
 {
   "name": "wsu-brand",
-  "version": "0.1.0",
-  "description": "A starter Model Context Protocol (MCP) server in TypeScript",
+  "version": "0.2.0",
+  "description": "MCP server for Wayne State University brand and identity standards",
   "type": "module",
   "bin": {
     "wsu-brand": "build/index.js"
