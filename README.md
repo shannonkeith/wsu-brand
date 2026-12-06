@@ -4,6 +4,8 @@ A [Model Context Protocol](https://modelcontextprotocol.io) server that evaluate
 
 The rules come from the Wayne State **Identity Style Guide** (published February 2026, University Communications and Marketing). For official logo files, use the Digital Asset Management Library at [waynestate.photoshelter.com](https://waynestate.photoshelter.com).
 
+**Install in Claude Desktop with one click:** [download wsu-brand.mcpb](https://github.com/shannonkeith/wsu-brand/releases/latest/download/wsu-brand.mcpb), then double-click it and click **Install**. Works on Mac and Windows, nothing else to install. [More details](#claude-desktop-one-click-extension).
+
 ## Grading content
 
 Grading combines automatic measurements from the server with the judgment of the AI assistant that calls it (which can read the copy and look at the image):
@@ -73,9 +75,20 @@ npm run inspect   # opens the MCP Inspector to try the tools by hand
 claude mcp add wsu-brand -- node /absolute/path/to/wsu-brand/build/index.js
 ```
 
-### Claude Desktop
+### Claude Desktop (one-click extension)
 
-Add this to `claude_desktop_config.json` (Settings, Developer, Edit Config), then restart Claude Desktop:
+The easiest way: install the WSU Brand Checker as a Claude Desktop extension. Claude Desktop runs it with its own built-in Node.js, so there is nothing else to install.
+
+1. [Download `wsu-brand.mcpb`](https://github.com/shannonkeith/wsu-brand/releases/latest/download/wsu-brand.mcpb) from the latest release (or build it yourself with `npm run bundle`, see below).
+2. Double-click the file, or drag it onto Claude Desktop. You can also go to **Settings, Extensions** (in newer versions, **Settings, Desktop app**, then **Manage** next to Extensions), click **Advanced settings**, then **Install Extension...** and pick it.
+3. Click **Install**. Optionally choose a `campaigns.json` file from the brand team in the extension's settings.
+4. Start a new chat and ask *"What are Wayne State's primary colors?"* to check it works.
+
+The extension works on Macs (Apple silicon and Intel) and Windows.
+
+### Claude Desktop (manual config)
+
+If you'd rather run it from a clone of this repository, build it (see Quick start), then add this to `claude_desktop_config.json` (Settings, Developer, Edit Config) and restart Claude Desktop:
 
 ```json
 {
@@ -88,6 +101,16 @@ Add this to `claude_desktop_config.json` (Settings, Developer, Edit Config), the
 }
 ```
 
+### Building the extension
+
+```bash
+npm run bundle    # writes dist/wsu-brand.mcpb
+```
+
+The script builds the server, installs production dependencies with the image library's native binaries for macOS (arm64, x64) and Windows (x64, arm64), validates `manifest.json` and packs everything with the official [`@anthropic-ai/mcpb`](https://github.com/modelcontextprotocol/mcpb) CLI. Campaign drafts are never included in the bundle. CI also builds the bundle on every pull request and keeps it as a downloadable workflow artifact. When you bump the version, change it in `package.json`, `manifest.json` and `src/index.ts`.
+
+To publish a new version, push a tag such as `v0.3.0` (`git tag v0.3.0 && git push origin v0.3.0`). The Release workflow tests the server, builds the bundle and publishes it as a GitHub release, so the download link above always gets the newest version.
+
 ## Campaigns
 
 Campaign copy is often in draft, so it is **not stored in this repository**. The server reads it from `brand-data/campaigns.json`, which is gitignored. To set it up:
@@ -97,7 +120,7 @@ cp brand-data/campaigns.example.json brand-data/campaigns.json
 # then fill in your campaigns
 ```
 
-To keep the file somewhere else, set `WSU_BRAND_CAMPAIGNS=/path/to/campaigns.json` in the server's environment (in Claude Desktop, add an `"env"` block next to `"args"`).
+If you installed the Claude Desktop extension, choose the file in the extension's settings instead. To keep the file somewhere else when running from a clone, set `WSU_BRAND_CAMPAIGNS=/path/to/campaigns.json` in the server's environment (in Claude Desktop's config, add an `"env"` block next to `"args"`).
 
 ## Updating the brand data
 
@@ -118,6 +141,8 @@ src/grading/text.ts      automatic text checks
 src/grading/image.ts     automatic image checks (uses sharp)
 src/grading/grade.ts     score calculation and report
 brand-data/              campaign example (real campaigns.json is gitignored)
+manifest.json            Claude Desktop extension manifest
+scripts/build-mcpb.sh    builds dist/wsu-brand.mcpb
 test/server.test.mjs     end-to-end tests using the MCP client SDK
 ```
 
