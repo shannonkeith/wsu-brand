@@ -214,7 +214,7 @@ server.registerTool(
     const { campaigns, source } = loadCampaigns();
     if (!source) {
       return errorText(
-        "No campaign file found. Copy brand-data/campaigns.example.json to brand-data/campaigns.json (or set WSU_BRAND_CAMPAIGNS) and fill it in."
+        "No campaign file found. In the Claude Desktop extension, choose a campaigns.json file in the extension's settings. Otherwise copy brand-data/campaigns.example.json to brand-data/campaigns.json (or set WSU_BRAND_CAMPAIGNS) and fill it in."
       );
     }
     if (!id) return json(campaigns.map(({ id, name, themes, cta, status, asOf }) => ({ id, name, themes, cta, status, asOf })));

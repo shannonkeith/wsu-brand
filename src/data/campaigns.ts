@@ -22,7 +22,17 @@ export const DEFAULT_CAMPAIGNS_FILE = resolve(here, "../../brand-data/campaigns.
  * gitignored) so draft messaging is not published. Point WSU_BRAND_CAMPAIGNS
  * at a different JSON file to override the location.
  */
-export function loadCampaigns(file = process.env.WSU_BRAND_CAMPAIGNS ?? DEFAULT_CAMPAIGNS_FILE): {
+/**
+ * The Claude Desktop extension passes the optional "Campaign file" setting
+ * through WSU_BRAND_CAMPAIGNS. When the setting is left empty it can arrive as
+ * an empty string or an unexpanded placeholder, so treat both as "not set".
+ */
+export function campaignsFileFromEnv(value = process.env.WSU_BRAND_CAMPAIGNS): string {
+  const v = value?.trim();
+  return v && !v.startsWith("${") ? v : DEFAULT_CAMPAIGNS_FILE;
+}
+
+export function loadCampaigns(file = campaignsFileFromEnv()): {
   campaigns: Campaign[];
   source: string | null;
 } {

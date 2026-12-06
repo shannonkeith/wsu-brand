@@ -1,0 +1,113 @@
+{
+  "$schema": "https://raw.githubusercontent.com/modelcontextprotocol/mcpb/main/dist/mcpb-manifest-v0.3.schema.json",
+  "manifest_version": "0.3",
+  "name": "wsu-brand",
+  "display_name": "WSU Brand Checker",
+  "version": "0.3.0",
+  "description": "Grades copy, designs and photos against Wayne State University brand standards and explains what to fix.",
+  "long_description": "Adds the Wayne State Identity Style Guide (February 2026) to Claude. Give it copy, a flyer, a photo or a web page and it returns a 0-100 score, a letter grade and the top fixes, with page references to the guide. It also answers questions about colors, typography, logo and lockup rules, digital and social guidelines, and (if you add a campaign file) campaign messaging.",
+  "author": {
+    "name": "Shannon Keith",
+    "url": "https://github.com/shannonkeith"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/shannonkeith/wsu-brand"
+  },
+  "homepage": "https://github.com/shannonkeith/wsu-brand",
+  "documentation": "https://github.com/shannonkeith/wsu-brand#readme",
+  "support": "https://github.com/shannonkeith/wsu-brand/issues",
+  "license": "MIT",
+  "keywords": [
+    "wayne state",
+    "brand",
+    "style guide",
+    "grading",
+    "design review"
+  ],
+  "server": {
+    "type": "node",
+    "entry_point": "build/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/build/index.js"
+      ],
+      "env": {
+        "WSU_BRAND_CAMPAIGNS": "${user_config.campaigns_file}"
+      }
+    }
+  },
+  "user_config": {
+    "campaigns_file": {
+      "type": "file",
+      "title": "Campaign file (optional)",
+      "description": "campaigns.json from the brand team. Leave empty to grade without campaign messaging.",
+      "required": false
+    }
+  },
+  "tools": [
+    {
+      "name": "get_rubric",
+      "description": "Weighted grading criteria, the 0-4 scale and critical violations for a content type"
+    },
+    {
+      "name": "analyze_text",
+      "description": "Automatic brand checks on copy, with suggested scores"
+    },
+    {
+      "name": "analyze_image",
+      "description": "Color, size and format measurements of an image against the palette"
+    },
+    {
+      "name": "grade_content",
+      "description": "Converts criterion scores into a score, grade, top fixes and report"
+    },
+    {
+      "name": "get_brand_overview",
+      "description": "Key message, brand pillars, values and voice principles"
+    },
+    {
+      "name": "get_colors",
+      "description": "Palette with HEX, RGB, CMYK and Pantone, plus color rules"
+    },
+    {
+      "name": "check_color_contrast",
+      "description": "Checks a text or logo color against a background for contrast and brand rules"
+    },
+    {
+      "name": "match_brand_color",
+      "description": "Finds the nearest brand color to any hex value"
+    },
+    {
+      "name": "get_typography",
+      "description": "Typefaces, where each is used, and substitutions"
+    },
+    {
+      "name": "get_guidelines",
+      "description": "Rules for one topic, such as the primary mark, photography, web or social"
+    },
+    {
+      "name": "search_guidelines",
+      "description": "Searches every rule for a word or phrase"
+    },
+    {
+      "name": "plan_unit_lockup",
+      "description": "Lays out a school, college or department logo lockup"
+    },
+    {
+      "name": "get_campaign",
+      "description": "Campaign narrative, themes and call to action"
+    }
+  ],
+  "compatibility": {
+    "claude_desktop": ">=0.10.0",
+    "platforms": [
+      "darwin",
+      "win32"
+    ],
+    "runtimes": {
+      "node": ">=20.0.0"
+    }
+  }
+}

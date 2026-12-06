@@ -14,7 +14,8 @@
     "start": "node build/index.js",
     "dev": "tsc --watch",
     "test": "npm run build && node --test test/*.test.mjs",
-    "inspect": "npx @modelcontextprotocol/inspector node build/index.js"
+    "inspect": "npx @modelcontextprotocol/inspector node build/index.js",
+    "bundle": "bash scripts/build-mcpb.sh"
   },
   "engines": {
     "node": ">=20"
