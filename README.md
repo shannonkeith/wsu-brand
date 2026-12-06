@@ -78,7 +78,7 @@ claude mcp add wsu-brand -- node /absolute/path/to/wsu-brand/build/index.js
 The easiest way: install the WSU Brand Checker as a Claude Desktop extension. Claude Desktop runs it with its own built-in Node.js, so there is nothing else to install.
 
 1. Download `wsu-brand.mcpb` (from the Releases page, or build it with `npm run bundle`, see below).
-2. Double-click the file, or drag it onto Claude Desktop. You can also go to **Settings, Extensions, Advanced settings, Install Extension** and pick it.
+2. Double-click the file, or drag it onto Claude Desktop. You can also go to **Settings, Extensions** (in newer versions, **Settings, Desktop app**, then **Manage** next to Extensions), click **Advanced settings**, then **Install Extension...** and pick it.
 3. Click **Install**. Optionally choose a `campaigns.json` file from the brand team in the extension's settings.
 4. Start a new chat and ask *"What are Wayne State's primary colors?"* to check it works.
 
