@@ -1,0 +1,11 @@
+[
+  {
+    "id": "example",
+    "name": "Example Campaign",
+    "status": "draft",
+    "asOf": "2025-01-01",
+    "narrative": "Two or three sentences describing the campaign story.",
+    "themes": ["Theme one", "Theme two", "Theme three"],
+    "cta": "Your call to action"
+  }
+]
