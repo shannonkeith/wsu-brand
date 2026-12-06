@@ -4,6 +4,8 @@ A [Model Context Protocol](https://modelcontextprotocol.io) server that evaluate
 
 The rules come from the Wayne State **Identity Style Guide** (published February 2026, University Communications and Marketing). For official logo files, use the Digital Asset Management Library at [waynestate.photoshelter.com](https://waynestate.photoshelter.com).
 
+**Install in Claude Desktop with one click:** [download wsu-brand.mcpb](https://github.com/shannonkeith/wsu-brand/releases/latest/download/wsu-brand.mcpb), then double-click it and click **Install**. Works on Mac and Windows, nothing else to install. [More details](#claude-desktop-one-click-extension).
+
 ## Grading content
 
 Grading combines automatic measurements from the server with the judgment of the AI assistant that calls it (which can read the copy and look at the image):
@@ -77,7 +79,7 @@ claude mcp add wsu-brand -- node /absolute/path/to/wsu-brand/build/index.js
 
 The easiest way: install the WSU Brand Checker as a Claude Desktop extension. Claude Desktop runs it with its own built-in Node.js, so there is nothing else to install.
 
-1. Download `wsu-brand.mcpb` (from the Releases page, or build it with `npm run bundle`, see below).
+1. [Download `wsu-brand.mcpb`](https://github.com/shannonkeith/wsu-brand/releases/latest/download/wsu-brand.mcpb) from the latest release (or build it yourself with `npm run bundle`, see below).
 2. Double-click the file, or drag it onto Claude Desktop. You can also go to **Settings, Extensions** (in newer versions, **Settings, Desktop app**, then **Manage** next to Extensions), click **Advanced settings**, then **Install Extension...** and pick it.
 3. Click **Install**. Optionally choose a `campaigns.json` file from the brand team in the extension's settings.
 4. Start a new chat and ask *"What are Wayne State's primary colors?"* to check it works.
@@ -106,6 +108,8 @@ npm run bundle    # writes dist/wsu-brand.mcpb
 ```
 
 The script builds the server, installs production dependencies with the image library's native binaries for macOS (arm64, x64) and Windows (x64, arm64), validates `manifest.json` and packs everything with the official [`@anthropic-ai/mcpb`](https://github.com/modelcontextprotocol/mcpb) CLI. Campaign drafts are never included in the bundle. CI also builds the bundle on every pull request and keeps it as a downloadable workflow artifact. When you bump the version, change it in `package.json`, `manifest.json` and `src/index.ts`.
+
+To publish a new version, push a tag such as `v0.3.0` (`git tag v0.3.0 && git push origin v0.3.0`). The Release workflow tests the server, builds the bundle and publishes it as a GitHub release, so the download link above always gets the newest version.
 
 ## Campaigns
 
